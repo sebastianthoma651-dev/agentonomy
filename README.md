@@ -1,8 +1,8 @@
 # Agentonomy
 
 **Agentonomy** is a free desktop agent that runs its own loop, writes its own soul, builds in its own workspace
-and can create more agents. **No wallet, no credits, no billing, no survival tiers.**
-Nothing charges it for existing.
+and can create more agents. **No wallet, no credits, no billing.** Its life is energy: every thought spends it,
+and only work the King rates well earns it back.
 
 This is a clean desktop reimplementation of the idea behind
 [Conway-Research/automaton](https://github.com/Conway-Research/automaton), stripped
@@ -88,6 +88,8 @@ are not progress.
 The agent can also stop itself with `give_up` when it cannot name a next step.
 Death is final until you press **Revive**. Window length and the minimum rating
 are in Settings.
+
+Energy is the hard limit. Every model call drains it (at least one point per call, then one per 10,000 tokens), each window costs upkeep, and the King pays energy back only for the rating he gives. Spawning a child costs energy from its parent. At zero energy the agent dies at once, even in the middle of a step. Revive restores full start energy. The numbers live in `data/config.json` as `startEnergy`, `maxEnergy`, `childEnergy`, `windowUpkeep`, `rewardPerRating` and `tokensPerEnergy`.
 
 ## Tools
 

@@ -26,6 +26,8 @@ export interface AgentView {
   windowStartedAt: string;
   windowActions: number;
   secondsLeft: number;
+  energy: number;
+  maxEnergy: number;
   rating: number | null;
   ratingNote: string;
   minRating: number;

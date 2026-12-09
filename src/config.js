@@ -22,6 +22,12 @@ const DEFAULTS = {
   autoStart: true,
   windowMinutes: 30,
   minRating: 4,
+  startEnergy: 100,
+  maxEnergy: 200,
+  childEnergy: 40,
+  windowUpkeep: 20,
+  rewardPerRating: 6,
+  tokensPerEnergy: 10000,
   vaultDir: path.join(os.homedir(), "Downloads", "VAULT"),
 };
 

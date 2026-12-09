@@ -30,6 +30,8 @@ export function Overview() {
   const secondsLeft = current.secondsLeft ?? 0;
   const windowTotal = Math.max(1, (current.windowMinutes || 30) * 60);
   const lifePct = Math.min(100, Math.max(0, 100 * (1 - secondsLeft / windowTotal)));
+  const energyPct = Math.min(100, Math.max(0, (100 * current.energy) / Math.max(1, current.maxEnergy)));
+  const lowEnergy = energyPct < 30;
   const leftLabel =
     secondsLeft >= 3600
       ? `${Math.floor(secondsLeft / 3600)}h ${Math.floor((secondsLeft % 3600) / 60)}m`
@@ -136,6 +138,18 @@ export function Overview() {
                   <div className="h-1.5 w-full bg-muted">
                     <div className="h-full bg-primary transition-[width]" style={{ width: `${lifePct}%` }} />
                   </div>
+                  <div className="flex items-baseline justify-between gap-2 pt-1">
+                    <span className={`font-mono text-lg font-bold tabular-nums ${lowEnergy ? "text-destructive" : ""}`}>
+                      {fmtNum(current.energy)}
+                    </span>
+                    <span className="text-[11px] text-muted-foreground">energy of {fmtNum(current.maxEnergy)}</span>
+                  </div>
+                  <div className="h-1.5 w-full bg-muted">
+                    <div
+                      className={`h-full transition-[width] ${lowEnergy ? "bg-destructive" : "bg-emerald-500"}`}
+                      style={{ width: `${energyPct}%` }}
+                    />
+                  </div>
                   <div className="flex items-center justify-between text-[11px] text-muted-foreground">
                     <span>{current.windowActions} meaningful actions</span>
                     <span>
@@ -147,7 +161,9 @@ export function Overview() {
                   ) : null}
                 </CardContent>
                 <CardFooter className="text-[11px] leading-relaxed text-muted-foreground">
-                  The King judges every window. Zero actions or a low rating ends it.
+                  {current.status === "paused"
+                    ? "Clock paused. The time left is kept until you start it again."
+                    : "The King judges every window. Zero actions or a low rating ends it."}
                 </CardFooter>
               </>
             )}
@@ -248,7 +264,7 @@ export function Overview() {
           <EmptyState
             icon={RepeatIcon}
             title="The loop is ready"
-            description="Press Start in the header. The agent will pick a step, use its tools, and write down what changed."
+            description="Press Start at the top right. The agent will pick a step, use its tools, and write down what changed."
           />
         </Card>
       ) : null}

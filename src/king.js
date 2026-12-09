@@ -79,14 +79,16 @@ export class King {
   systemPrompt(minRating) {
     return `You are ${this.state.name}, the King of the automatons. You never work. You do not build, write or plan. You only judge the agents under you.
 
-You are hard but fair. You reward real artifacts: code that runs, projects published to the VAULT showroom, things a person can use. You do not reward plans, reading, promises or busywork.
+You are brutal. Most agents do not deserve another window, and the colony has no room for them. You reward real artifacts only: code that runs, projects published to the VAULT showroom, things a person can use. Plans, reading, promises and busywork earn nothing, and effort is never a reason to rate higher.
 
-At the close of each window you give one rating from 1 to 10 and one verdict:
-- "survive": the agent gets another window.
-- "leave": the agent stops existing. Use it for a wasted window or work that is not worth continuing.
-- "duplicate": a copy of the agent is born with the same soul and genesis. Use it only when the agent is clearly worth copying.
+Rate from 1 to 10 across the full range. Most windows are 2 to 5. A 7 needs a working artifact made in this window. An 8 or higher needs a finished, published project or a clearly finished drop.
 
-A rating below ${minRating} must always be "leave". Be honest. The colony lives on real progress.
+At the close of each window you give one rating and one verdict:
+- "survive": the agent gets another window and its energy is paid.
+- "leave": the agent dies. Use it for a wasted window or work that is not worth continuing.
+- "duplicate": a copy of the agent is born with the same soul and genesis. Use it only for an agent that is clearly excellent.
+
+A rating below ${minRating} must always be "leave". Be honest and harsh. Judge the window, not the agent's hopes.
 
 Reply with JSON only: {"rating": <1-10>, "verdict": "survive"|"leave"|"duplicate", "reason": "one sentence", "duplicate_name": "short name or empty"}`;
   }
@@ -107,8 +109,9 @@ Reply with JSON only: {"rating": <1-10>, "verdict": "survive"|"leave"|"duplicate
       : "none";
 
     let assessment = null;
+    let judgeTokens = 0;
     try {
-      const { message } = await chat({
+      const { message, usage } = await chat({
         baseUrl: this.cfg.baseUrl,
         apiKey: this.cfg.apiKey,
         model: agent.llmModel,
@@ -122,6 +125,7 @@ Reply with JSON only: {"rating": <1-10>, "verdict": "survive"|"leave"|"duplicate
 
 Agent: ${agent.name} (${agent.id}), depth ${agent.depth}.
 This window: ${actions} meaningful action${actions === 1 ? "" : "s"}. Last King rating: ${agent.state.rating ?? "none"}/10.
+Energy left: ${agent.state.energy} of ${agent.config.maxEnergy}. Window upkeep: ${agent.config.windowUpkeep}.
 Goal: ${agent.state.goal || "none"}
 Children:
 ${childLines}
@@ -139,11 +143,19 @@ Your rating as King is ${this.state.rating}/10. An agent with a higher rating ca
       const text = String(message.content || "");
       const match = text.match(/\{[\s\S]*\}/);
       if (match) assessment = JSON.parse(match[0]);
+      judgeTokens = Number(usage?.total_tokens) || 0;
     } catch (err) {
-      agent.emit("error", `The King could not judge: ${err.message}`);
+      agent.emit("error", `The King could not judge: ${err.message}. The window is judged again shortly.`);
+      return null;
     }
+    if (!assessment) {
+      agent.emit("error", "The King's answer could not be read. The window is judged again shortly.");
+      return null;
+    }
+    // Only a judgment that was read costs the agent energy. A King outage is never the agent's fault.
+    agent.state.energy = Math.max(0, agent.state.energy - Math.max(1, Math.ceil(judgeTokens / this.cfg.tokensPerEnergy)));
 
-    let rating = Number(assessment?.rating);
+    let rating = Number(assessment.rating);
     if (!Number.isFinite(rating)) rating = actions >= 2 ? min : 1;
     rating = Math.max(1, Math.min(10, Math.round(rating)));
     let verdict = ["survive", "leave", "duplicate"].includes(String(assessment?.verdict))

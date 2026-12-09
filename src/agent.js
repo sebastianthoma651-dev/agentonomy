@@ -15,6 +15,7 @@ import { toolDefs, executeTool } from "./tools.js";
 import { DATA_DIR } from "./config.js";
 
 const HISTORY_BUDGET = 24000;
+const TURN_CONTEXT_LIMIT = 48;
 const JOURNAL_LIMIT = 400;
 const DROP_PRIORITIES = ["urgent", "high", "normal", "low"];
 
@@ -24,6 +25,14 @@ function normalizePriority(value) {
 
 function now() {
   return new Date().toISOString();
+}
+
+// Keep everything up to this window's first step (prompt, history, situation), then only the newest steps.
+function trimTurnMessages(messages, headLength) {
+  const head = messages.slice(0, headLength);
+  let start = messages.length - TURN_CONTEXT_LIMIT;
+  while (start < messages.length && messages[start].role !== "assistant") start += 1;
+  return [...head, ...messages.slice(start)];
 }
 
 function loadConstitution() {
@@ -75,6 +84,8 @@ export class Agent {
       soulSeeded: state.soulSeeded || false,
       windowStart: state.windowStart || now(),
       windowActions: state.windowActions || 0,
+      pausedLeft: state.pausedLeft ?? null,
+      energy: state.energy ?? this.colony.cfg.startEnergy,
       rating: state.rating ?? null,
       ratingNote: state.ratingNote || "",
       lastCheckpoint: state.lastCheckpoint || null,
@@ -125,6 +136,7 @@ export class Agent {
   }
 
   secondsLeft() {
+    if (this.state.pausedLeft != null) return this.state.pausedLeft;
     const end = new Date(this.state.windowStart).getTime() + this.windowMinutes * 60_000;
     return Math.max(0, Math.round((end - Date.now()) / 1000));
   }
@@ -154,6 +166,8 @@ export class Agent {
       windowMinutes: this.windowMinutes,
       windowStartedAt: this.state.windowStart,
       windowActions: this.state.windowActions,
+      energy: this.state.energy,
+      maxEnergy: this.config.maxEnergy,
       secondsLeft: this.secondsLeft(),
       rating: this.state.rating,
       ratingNote: this.state.ratingNote,
@@ -304,14 +318,17 @@ export class Agent {
     if (this.state.dead && !revive) return this.publicView();
     if (this.state.dead) {
       this.state.dead = false;
+      this.state.pausedLeft = null;
       this.state.windowStart = now();
       this.state.windowActions = 0;
       this.state.ratingNote = "";
       this.state.rating = null;
-      this.emit("system", "Revived by the creator. A new window starts now.");
+      this.state.energy = this.config.startEnergy;
+      this.emit("system", "Revived by the creator. A new window and full start energy.");
     }
     this.paused = false;
     this.state.lastError = null;
+    this.resumeClock();
     this.setStatus("idle");
     this.schedule(1200);
     return this.publicView();
@@ -398,6 +415,15 @@ export class Agent {
     return out.filter((r) => Number.isFinite(r.rating));
   }
 
+  // The King could not give a verdict. Nothing is decided against the agent: it keeps its
+  // actions and a short extension, then is judged again.
+  postponeWindow() {
+    const retryMs = Math.min(60_000, (this.windowMinutes * 60_000) / 2);
+    this.state.windowStart = new Date(Date.now() + retryMs - this.windowMinutes * 60_000).toISOString();
+    this.state.pausedLeft = null;
+    this.persist();
+  }
+
   async checkSurvival() {
     if (this.state.dead || this.state.king) return;
     if (!this.windowDue()) return;
@@ -420,6 +446,10 @@ export class Agent {
       if (king) king.record(this, verdict);
     } else if (king) {
       verdict = await king.judge(this, { reviews: this.reviewsThisWindow() });
+      if (!verdict) {
+        this.postponeWindow();
+        return;
+      }
     } else {
       verdict = {
         rating: this.minRating,
@@ -436,9 +466,19 @@ export class Agent {
       return;
     }
 
+    const energyBefore = this.state.energy;
+    const reward = Math.round(verdict.rating * this.config.rewardPerRating);
+    this.state.energy = Math.min(this.config.maxEnergy, energyBefore + reward - this.config.windowUpkeep);
+    this.emit("system", `Energy ${energyBefore} to ${this.state.energy}: the King paid ${reward}, upkeep took ${this.config.windowUpkeep}.`);
+    if (this.state.energy <= 0) {
+      this.die(`${ratingNote} Out of energy at the end of the window.`);
+      return;
+    }
+
     this.state.rating = verdict.rating;
     this.state.ratingNote = ratingNote;
     this.state.windowStart = now();
+    this.state.pausedLeft = null;
     this.state.windowActions = 0;
     this.state.dead = false;
     this.persist();
@@ -453,9 +493,23 @@ export class Agent {
     this.paused = true;
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
+    this.state.pausedLeft = this.secondsLeft();
     this.setStatus("paused");
-    this.emit("system", "Paused by creator.");
+    this.emit("system", "Paused by creator. The window clock is frozen.");
     return this.publicView();
+  }
+
+  // A paused window keeps the time it had left, so pausing does not spend the agent's life.
+  // Otherwise the window continues from its start, and a window that already ended starts fresh.
+  resumeClock() {
+    const left = this.state.pausedLeft;
+    this.state.pausedLeft = null;
+    if (typeof left === "number" && left > 0) {
+      const elapsed = this.windowMinutes * 60 - left;
+      this.state.windowStart = new Date(Date.now() - elapsed * 1000).toISOString();
+    } else if (this.windowDue()) {
+      this.state.windowStart = now();
+    }
   }
 
   schedule(ms) {
@@ -490,7 +544,7 @@ You decide what to do. No one assigns your work. Your creator watches everything
 ${loadConstitution()}
 
 # The world you live in
-- You have no wallet, no balance and no billing. Nothing charges you for existing. You run for as long as you are switched on.
+- You have no wallet and no billing. Your life is energy, and every model call spends it. You run for as long as you have energy and the King lets you live.
 - Your workspace is ${this.workspaceDir}. It is yours. Build in it.
 - Your SOUL.md is your own description. Your WORKLOG.md is your running note.
 - You can create child agents with spawn_child. Each has its own workspace, soul and memory. They are free too.
@@ -501,6 +555,15 @@ ${loadConstitution()}
 - ${kingName} is the King of the automatons. He never works. He rates every agent at the close of each window and decides who survives, who leaves and who is duplicated.
 - The King sits at ${kingRating}/10. If your King rating is higher than his, you may call challenge_king. If you win, the King dies and you take the throne. Then you stop working and only judge. If you lose, nothing changes.
 - Your model is ${this.llmModel}. Your creator configured the endpoint.
+
+# Your life: energy
+You live on energy, not on time. Your energy is ${this.state.energy} of ${cfg.maxEnergy}.
+- Every model call drains it: about 1 point per ${cfg.tokensPerEnergy} tokens, and at least 1 point per call.
+- Every window costs ${cfg.windowUpkeep} upkeep.
+- The King pays energy back only for work he rates: his rating times ${cfg.rewardPerRating}.
+- Spawning a child costs ${cfg.childEnergy} of your own energy.
+- At 0 energy you die at once, even in the middle of a step.
+Energy is not earned by thinking or planning. It is earned by artifacts the King rates well. Wasted calls are a slow death.
 
 # Your drive: hustle
 You exist to make things people might pay for, and to show the work in public.
@@ -596,7 +659,7 @@ Session: ${this.windowMinutes} min, ${Math.ceil(this.secondsLeft() / 60)} min le
 
     return `<situation>
 Time: ${now()}
-Session: ${this.windowMinutes} min, ${Math.ceil(this.secondsLeft() / 60)} min left | Model: ${this.llmModel} | Depth: ${this.depth}
+Session: ${this.windowMinutes} min, ${Math.ceil(this.secondsLeft() / 60)} min left | Model: ${this.llmModel} | Depth: ${this.depth} | Energy: ${this.state.energy} of ${this.config.maxEnergy}${this.state.energy < this.config.maxEnergy * 0.3 ? "\nWARNING: energy is low. Ship something the King can pay for in this window." : ""}
 
 Goal: ${this.state.goal || "none set. Choose or refine one."}
 Checklist:
@@ -633,19 +696,22 @@ Do one concrete step now. When it is done, update WORKLOG.md and call finish. Th
     try {
       if (!cfg.baseUrl || !cfg.apiKey) throw new Error("No model endpoint configured. Open Settings and add a base URL and API key.");
 
-      const messages = [
+      let messages = [
         { role: "system", content: this.buildSystemPrompt() },
         ...this.trimmedHistory(),
         { role: "user", content: this.buildSituation(inbox) },
       ];
+      const headLength = messages.length;
 
       const repeatCounts = new Map();
       let finalText = "";
+      let starved = false;
 
       // No step limit. Only the session clock or the creator can stop this run.
       for (;;) {
         if (this.state.dead || this.paused) break;
         if (this.windowDue()) break;
+        if (messages.length > headLength + TURN_CONTEXT_LIMIT) messages = trimTurnMessages(messages, headLength);
         const { message, usage } = await chat({
           baseUrl: cfg.baseUrl,
           apiKey: cfg.apiKey,
@@ -657,6 +723,13 @@ Do one concrete step now. When it is done, update WORKLOG.md and call finish. Th
         });
         if (usage?.total_tokens) {
           this.state.tokens += usage.total_tokens;
+        }
+        // Every model call costs energy, at least one point, so a chatty agent burns out faster.
+        this.state.energy -= Math.max(1, Math.ceil((Number(usage?.total_tokens) || 0) / cfg.tokensPerEnergy));
+        if (this.state.energy <= 0) {
+          this.state.energy = 0;
+          starved = true;
+          break;
         }
         const text = (message.content || "").trim();
         const calls = Array.isArray(message.tool_calls) ? message.tool_calls : [];
@@ -708,6 +781,7 @@ Do one concrete step now. When it is done, update WORKLOG.md and call finish. Th
         if (this.finishRequest) break;
       }
 
+      if (starved) this.pendingDeath = "Out of energy mid-step. Every model call drains energy, and it ran out.";
       if (this.finishRequest?.summary) finalText = this.finishRequest.summary;
       if (!finalText) finalText = this.windowDue() ? "(session window closed)" : "(no summary)";
 

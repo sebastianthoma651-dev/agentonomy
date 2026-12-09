@@ -328,7 +328,7 @@ export function Settings() {
               <div className="flex items-start gap-2 border border-foreground/10 bg-muted/40 px-2.5 py-2">
                 <WalletIcon size={15} className="mt-px shrink-0 text-muted-foreground" />
                 <p className="leading-relaxed text-muted-foreground">
-                  No wallet. No credits. Nothing to fund. The agent runs while the app runs.
+                  No wallet. No credits. Nothing to fund. The agent lives on its energy, and the King decides how much it earns back.
                 </p>
               </div>
             </CardContent>

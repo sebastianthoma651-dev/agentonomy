@@ -109,12 +109,17 @@ export class Colony {
     return this.king.publicView();
   }
 
-  spawnChild(parent, { name, genesis }) {
+  spawnChild(parent, { name, genesis, energy, fund = true }) {
     const cap = Math.max(1, Math.min(20, Number(this.cfg.maxChildren) || 4));
     if (this.children.size >= cap) {
       throw new Error(`Child limit reached (${cap}). Ask your creator to raise it in Settings.`);
     }
     const cleanName = String(name || "Child").replace(/[^\w -]/g, "").slice(0, 40).trim() || "Child";
+    // A child is paid for from its parent's energy, so breeding is not free.
+    const cost = Math.max(0, Number(energy ?? this.cfg.childEnergy) || 0);
+    if (fund && parent && parent.state.energy < cost) {
+      throw new Error(`Not enough energy to spawn a child: it costs ${cost}, you have ${parent.state.energy}.`);
+    }
     const id = `c-${shortId()}`;
     const dir = ensureDir(path.join(DATA_DIR, "children", id));
     const depth = (parent?.depth || 0) + 1;
@@ -136,6 +141,13 @@ export class Colony {
       colony: this,
       genesis: String(genesis || ""),
     });
+    child.state.energy = cost;
+    child.persist();
+    if (fund && parent) {
+      parent.state.energy -= cost;
+      parent.persist();
+      this.bus.emit("state", parent.publicView());
+    }
     child.seedSoul();
     this.children.set(id, child);
     child.emit("system", `Born from ${parent?.name || "root"}. Genesis: ${genesis || "(none)"}`);

@@ -5,6 +5,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { StatusBadge } from "@/components/ui";
 import { useStore } from "@/store";
 import { cn } from "@/lib/utils";
+import { fmtTime } from "@/lib/format";
 
 const QUICK = [
   "Give me a short status report.",
@@ -70,8 +71,9 @@ export function Chat() {
                 const creator = m.kind === "message" && m.from === "creator";
                 return (
                   <div key={`${m.t}-${i}`} className={cn("chat-bubble", creator ? "creator" : "agent")}>
-                    <div className="mb-1 text-[10px] uppercase tracking-[0.09em] text-muted-foreground">
-                      {creator ? "You" : m.kind === "progress" ? `${m.agentName} · summary` : m.agentName}
+                    <div className="mb-1 flex items-center justify-between gap-4 text-[10px] uppercase tracking-[0.09em] text-muted-foreground">
+                      <span>{creator ? "You" : m.kind === "progress" ? `${m.agentName} · summary` : m.agentName}</span>
+                      <span className="font-mono normal-case tracking-normal tabular-nums">{fmtTime(m.t, false)}</span>
                     </div>
                     {m.text}
                   </div>
