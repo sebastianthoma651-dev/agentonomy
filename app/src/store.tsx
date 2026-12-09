@@ -92,7 +92,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [connection, setConnection] = useState<Connection>("connecting");
   const [page, setPageState] = useState<Page>(readPage);
   const [theme, setThemeState] = useState<Theme>(
-    () => ((localStorage.getItem("automaton-theme") as Theme) || "dark"),
+    () => ((localStorage.getItem("agentonomy-theme") as Theme) || (localStorage.getItem("automaton-theme") as Theme) || "dark"),
   );
   const [collapsed, setCollapsed] = useState(false);
 
@@ -220,7 +220,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    localStorage.setItem("automaton-theme", theme);
+    localStorage.setItem("agentonomy-theme", theme);
     const apply = () => {
       const dark = theme === "dark" || (theme === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
       document.documentElement.classList.toggle("dark", dark);

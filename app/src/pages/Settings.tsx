@@ -333,7 +333,7 @@ export function Settings() {
               </div>
             </CardContent>
             <CardFooter className="justify-between text-[10px] text-muted-foreground">
-              <span>Automaton Desktop</span>
+              <span>Agentonomy Desktop</span>
               <span className="font-mono">v0.2.0</span>
             </CardFooter>
           </Card>

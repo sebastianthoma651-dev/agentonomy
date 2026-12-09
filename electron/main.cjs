@@ -13,28 +13,28 @@ const DEV_URL = "http://localhost:3000";
 
 // A stable profile folder, so the API key, memory and history load on every launch.
 // Without this Electron would use "%APPDATA%/Electron" and change with the launch method.
-app.setName("Automaton");
-if (!process.env.AUTOMATON_PROFILE_DIR) {
+app.setName("Agentonomy");
+if (!process.env.AGENTONOMY_PROFILE_DIR) {
   const appData = process.env.APPDATA || path.join(os.homedir(), ".config");
-  app.setPath("userData", path.join(appData, "Automaton"));
+  app.setPath("userData", path.join(appData, "Agentonomy"));
 }
 
 // Isolated profile for automated checks; a normal launch uses the default profile.
-if (process.env.AUTOMATON_PROFILE_DIR) {
-  const dir = path.resolve(process.env.AUTOMATON_PROFILE_DIR);
+if (process.env.AGENTONOMY_PROFILE_DIR) {
+  const dir = path.resolve(process.env.AGENTONOMY_PROFILE_DIR);
   fs.mkdirSync(dir, { recursive: true });
   app.setPath("userData", dir);
 }
-if (process.env.AUTOMATON_DEBUG_PORT) {
-  app.commandLine.appendSwitch("remote-debugging-port", String(process.env.AUTOMATON_DEBUG_PORT));
+if (process.env.AGENTONOMY_DEBUG_PORT) {
+  app.commandLine.appendSwitch("remote-debugging-port", String(process.env.AGENTONOMY_DEBUG_PORT));
 }
 
 let server = null;
 let win = null;
 
 // Some Windows GPUs paint a black window with Electron's compositor.
-// Software rendering is slower but always paints. Set AUTOMATON_GPU=1 to keep the GPU.
-if (process.env.AUTOMATON_GPU !== "1") {
+// Software rendering is slower but always paints. Set AGENTONOMY_GPU=1 to keep the GPU.
+if (process.env.AGENTONOMY_GPU !== "1") {
   app.disableHardwareAcceleration();
 }
 
@@ -44,6 +44,7 @@ function migrateOldData(dir) {
   const oldDirs = [
     path.join(appData, "Electron", "automaton-data"),
     path.join(appData, "open-automaton", "automaton-data"),
+    path.join(appData, "Automaton"),
   ];
   for (const old of oldDirs) {
     if (!fs.existsSync(path.join(old, "config.json"))) continue;
@@ -58,8 +59,9 @@ function migrateOldData(dir) {
 }
 
 function dataDir() {
+  if (process.env.AGENTONOMY_DATA) return path.resolve(process.env.AGENTONOMY_DATA);
   if (process.env.AUTOMATON_DATA) return path.resolve(process.env.AUTOMATON_DATA);
-  const dir = path.join(app.getPath("userData"), "automaton-data");
+  const dir = path.join(app.getPath("userData"), "agentonomy-data");
   fs.mkdirSync(dir, { recursive: true });
   migrateOldData(dir);
   return dir;
@@ -72,6 +74,7 @@ function startServer() {
     env: {
       ...process.env,
       ELECTRON_RUN_AS_NODE: "1",
+      AGENTONOMY_DATA: dataDir(),
       AUTOMATON_DATA: dataDir(),
       PORT: String(PORT),
     },
@@ -115,7 +118,7 @@ async function createWindow() {
     show: false,
     backgroundColor: nativeTheme.shouldUseDarkColors ? "#0a0a0a" : "#ffffff",
     autoHideMenuBar: true,
-    title: "Automaton",
+    title: "Agentonomy",
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,

@@ -2,9 +2,11 @@ import path from "node:path";
 import os from "node:os";
 import { readJson, writeJson } from "./store.js";
 
-export const DATA_DIR = process.env.AUTOMATON_DATA
-  ? path.resolve(process.env.AUTOMATON_DATA)
-  : path.resolve(process.cwd(), "data");
+export const DATA_DIR = process.env.AGENTONOMY_DATA
+  ? path.resolve(process.env.AGENTONOMY_DATA)
+  : process.env.AUTOMATON_DATA
+    ? path.resolve(process.env.AUTOMATON_DATA)
+    : path.resolve(process.cwd(), "data");
 
 export const CONFIG_FILE = path.join(DATA_DIR, "config.json");
 
@@ -12,7 +14,7 @@ const DEFAULTS = {
   baseUrl: "",
   apiKey: "",
   model: "gpt-4o-mini",
-  name: "Auton",
+  name: "Agentonomy",
   genesis:
     "Hustle. Build small useful things that people might pay for. Ship them: publish code on GitHub, make videos or guides for YouTube, write tools. Every window, show real progress or you die.",
   temperature: 0.7,

@@ -290,7 +290,7 @@ async function handleApi(req, res, url) {
       baseUrl,
       apiKey,
       model: String(body.model || colony.cfg.model || "gpt-4o-mini").trim(),
-      name: String(body.name || colony.cfg.name || "Auton").trim() || "Auton",
+      name: String(body.name || colony.cfg.name || "Agentonomy").trim() || "Agentonomy",
       genesis: typeof body.genesis === "string" ? body.genesis.slice(0, 4000) : colony.cfg.genesis,
       maxChildren: clampNumber(body.maxChildren, 1, 20, colony.cfg.maxChildren),
       temperature: clampNumber(body.temperature, 0, 2, colony.cfg.temperature),
@@ -436,7 +436,7 @@ const server = http.createServer(async (req, res) => {
 if (colony.cfg.vaultDir) ensureDir(colony.cfg.vaultDir);
 
 server.listen(PORT, HOST, () => {
-  console.log(`\n  Automaton is awake at http://${HOST}:${PORT}\n`);
+  console.log(`\n  Agentonomy is awake at http://${HOST}:${PORT}\n`);
   if (!isConfigured(colony.cfg)) {
     console.log("  No model endpoint yet. Open the URL and paste a base URL and API key.\n");
   } else {

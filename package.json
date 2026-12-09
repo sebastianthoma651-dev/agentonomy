@@ -1,17 +1,64 @@
 {
-  "name": "open-automaton",
-  "version": "0.2.0",
+  "name": "agentonomy",
+  "version": "1.0.0",
   "private": true,
-  "description": "A self-directed, self-replicating agent. Desktop app. No capital needed.",
+  "description": "Agentonomy: a self-directed desktop agent. Paste a base URL and API key. No capital needed.",
   "type": "module",
   "main": "electron/main.cjs",
+  "author": "Sebastian Thoma",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "start": "node src/server.js",
     "server": "node src/server.js",
     "desktop": "vite build && electron electron/main.cjs",
-    "desktop:dev": "electron electron/main.cjs --dev"
+    "desktop:dev": "electron electron/main.cjs --dev",
+    "pack:win": "vite build && electron-builder --win --x64 --publish never",
+    "dist:win": "vite build && electron-builder --win --x64 --publish never"
+  },
+  "build": {
+    "appId": "com.agentonomy.desktop",
+    "productName": "Agentonomy",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "app/dist/**",
+      "src/**",
+      "electron/**",
+      "constitution.md",
+      "package.json"
+    ],
+    "asar": true,
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "artifactName": "Agentonomy-Setup-${version}.exe",
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Agentonomy"
+    },
+    "portable": {
+      "artifactName": "Agentonomy-${version}-portable.exe"
+    }
   },
   "engines": {
     "node": ">=20"
@@ -30,6 +77,7 @@
     "@types/react-dom": "^19.2.0",
     "@vitejs/plugin-react": "^5.1.2",
     "electron": "33.4.11",
+    "electron-builder": "^26.18.0",
     "tailwindcss": "^4.1.18",
     "typescript": "^5.9.3",
     "vite": "^7.2.7"

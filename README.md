@@ -1,6 +1,6 @@
-# Automaton — desktop
+# Agentonomy
 
-An agent that runs its own loop, writes its own soul, builds in its own workspace
+**Agentonomy** is a free desktop agent that runs its own loop, writes its own soul, builds in its own workspace
 and can create more agents. **No wallet, no credits, no billing, no survival tiers.**
 Nothing charges it for existing.
 
@@ -11,7 +11,17 @@ is an OpenAI-compatible endpoint.
 
 ![Overview](docs/screenshot.png)
 
-## Run the desktop app
+## Download (Windows)
+
+Get the files from the [v1.0.0 release](https://github.com/sebastianthoma651-dev/automaton/releases/tag/v1.0.0):
+
+- `Agentonomy-Setup-1.0.0.exe` — installer. Run it, then copy your base URL and API key into the app.
+- `Agentonomy-1.0.0-portable.exe` — single portable file. Run it. Nothing is installed.
+- `Agentonomy-1.0.0-portable.zip` — portable folder in a zip. Open the zip, then run `Agentonomy.exe`.
+
+The files are not signed. Windows may warn you. Click **More info**, then **Run anyway**.
+
+## Run from source
 
 ```shell
 npm install
@@ -45,12 +55,12 @@ Press **Start the loop**. That is the whole setup.
 
 ## What it does
 
-Every turn follows **think → act → observe → repeat**:
+The agent works in one continuous loop for a 30-minute window. There are no turns and no step limit. It runs until the window ends, you pause it, or it dies.
 
 1. It reads its goal, worklog, soul, memories and recent journal.
 2. It picks one concrete step and calls tools.
 3. It records the result, updates `WORKLOG.md`, and calls `finish`.
-4. It waits, then starts again.
+4. It starts the next step at once.
 
 You can watch every thought and tool call live, send guidance, and edit its
 `SOUL.md` or `WORKLOG.md` at any time. The agent can rewrite both itself.
@@ -93,7 +103,7 @@ are in Settings.
 | `write_worklog` | Keep a running note |
 | `spawn_child`, `list_children`, `message_child`, `message_parent` | Self-replication and colony messaging |
 | `set_model` | Switch model if the endpoint serves more than one |
-| `finish` | End the turn and optionally rest |
+| `finish` | Close the step and continue at once |
 | `give_up` | End its own existence when no step is worth doing |
 
 ## Desktop UI
@@ -103,7 +113,7 @@ are in Settings.
 - **Chat** — guidance delivered at the next turn
 - **Soul** — edit `SOUL.md` and `WORKLOG.md`
 - **Colony** — every agent, its goal and status; create new agents
-- **Settings** — endpoint, model, idle time, step limit, child limit, theme, runtime paths
+- **Settings** — endpoint, model, child limit, window length, minimum King rating, theme, runtime paths
 
 Press `Ctrl+K` (or `⌘K`) for the command palette. The sidebar collapses to an icon rail.
 

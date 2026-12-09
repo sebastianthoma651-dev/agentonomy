@@ -84,7 +84,7 @@ export function Sidebar() {
         </div>
         {!collapsed ? (
           <div className="min-w-0">
-            <div className="truncate text-sm font-semibold tracking-tight">Automaton</div>
+            <div className="truncate text-sm font-semibold tracking-tight">Agentonomy</div>
             <div className="text-[10px] uppercase tracking-[0.14em] text-muted-foreground">Desktop</div>
           </div>
         ) : null}

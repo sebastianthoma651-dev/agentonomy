@@ -54,7 +54,7 @@ export function Header({ onSearch }: { onSearch: () => void }) {
           className="grid size-8 place-items-center border border-border bg-muted text-[11px] font-semibold"
           title={current?.name || "Agent"}
         >
-          {initials(current?.name || "Automaton")}
+          {initials(current?.name || "Agentonomy")}
         </div>
       </div>
     </header>

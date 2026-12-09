@@ -13,7 +13,7 @@ const DEFAULTS = {
   baseUrl: "",
   apiKey: "",
   model: "gpt-4o-mini",
-  name: "Auton",
+  name: "Agentonomy",
   genesis:
     "Find something useful to make. Learn, build it in your workspace, and keep a clear record of what you did.",
 };

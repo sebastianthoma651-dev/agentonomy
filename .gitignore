@@ -2,9 +2,13 @@ node_modules/
 data/
 app/dist/
 dist/
+release/
 *.log
 .DS_Store
 .freebuff/
 .cloud-attachments/
 .env
 .env.*
+!build/icon.png
+!build/icon.ico
+build/agentonomy-icon-source.jpg

@@ -23,7 +23,7 @@ export class Colony {
     const rootState = readJson(path.join(rootDir, "state.json"), {});
     this.root = new Agent({
       id: "root",
-      name: this.cfg.name || "Auton",
+      name: this.cfg.name || "Agentonomy",
       dir: rootDir,
       parentId: null,
       depth: 0,
