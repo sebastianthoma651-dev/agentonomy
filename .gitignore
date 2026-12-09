@@ -1,0 +1,10 @@
+node_modules/
+data/
+app/dist/
+dist/
+*.log
+.DS_Store
+.freebuff/
+.cloud-attachments/
+.env
+.env.*
