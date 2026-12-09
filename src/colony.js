@@ -5,6 +5,7 @@ import { DATA_DIR, loadConfig, isConfigured } from "./config.js";
 import { ensureDir, readJson, writeJson, shortId, listDirs } from "./store.js";
 import { Agent } from "./agent.js";
 import { King } from "./king.js";
+import { McpServer, cleanServerName } from "./mcp.js";
 
 export class Colony {
   constructor() {
@@ -14,6 +15,42 @@ export class Colony {
     this.root = null;
     this.children = new Map();
     this.king = null;
+    this.mcp = new Map();
+  }
+
+  // Connect every configured MCP server once. A server that fails is skipped and reported, never fatal.
+  async connectMcp() {
+    this.mcp = new Map();
+    for (const raw of this.cfg.mcpServers || []) {
+      const name = cleanServerName(raw.name);
+      if (!name || !/^https:\/\//i.test(String(raw.url || ""))) continue;
+      const client = new McpServer({ name, url: raw.url, token: raw.token });
+      try {
+        await client.connect();
+        this.mcp.set(name, client);
+      } catch (err) {
+        this.bus.emit("mcp", { name, error: err.message });
+      }
+    }
+    return [...this.mcp.keys()];
+  }
+
+  // Tools from connected MCP servers, in the shape the model expects.
+  mcpToolDefs() {
+    const defs = [];
+    for (const [name, client] of this.mcp) {
+      for (const t of client.tools) {
+        defs.push({
+          type: "function",
+          function: {
+            name: `mcp__${name}__${t.name}`,
+            description: `[${name} MCP] ${t.description || t.name}`,
+            parameters: t.inputSchema || { type: "object", properties: {} },
+          },
+        });
+      }
+    }
+    return defs;
   }
 
   init() {
@@ -34,6 +71,8 @@ export class Colony {
     this.root.emit("system", `Booted as ${this.root.name}. Model: ${this.root.llmModel}.`);
     this.root.emit("system", `${this.king.state.name} sits on the throne at ${this.king.state.rating}/10. The King never works. He judges.`);
     this.loadChildren();
+    // MCP servers connect in the background; the loop starts without waiting for them.
+    this.connectMcp().catch(() => {});
 
     if (this.cfg.autoStart) {
       this.root.start(false);

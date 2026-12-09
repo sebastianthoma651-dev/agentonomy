@@ -7,6 +7,7 @@ import { shortId } from "./store.js";
 import { listProjects, saveReview } from "./showroom.js";
 import { testConnection } from "./llm.js";
 import { ensureDir } from "./store.js";
+import { cleanServerName } from "./mcp.js";
 
 const PORT = Number(process.env.PORT) || 4317;
 const HOST = "127.0.0.1";
@@ -312,6 +313,34 @@ async function handleApi(req, res, url) {
     const baseUrl = String(body.baseUrl ?? colony.cfg.baseUrl ?? "").trim();
     const apiKey = String(body.apiKey ?? "").trim() || colony.cfg.apiKey || "";
     return sendJson(res, 200, await testConnection({ baseUrl, apiKey }));
+  }
+
+  if (route === "PUT mcp") {
+    const body = await readBody(req);
+    const list = Array.isArray(body.servers) ? body.servers.slice(0, 20) : [];
+    const servers = list.map((s) => {
+      const name = cleanServerName(s?.name);
+      const url = String(s?.url || "").trim();
+      if (!name) throw Object.assign(new Error("Each MCP server needs a name with letters or digits."), { status: 400 });
+      if (!/^https:\/\//i.test(url)) {
+        throw Object.assign(new Error(`${name}: the MCP address must start with https://.`), { status: 400 });
+      }
+      // Keep the stored token when the form sends none, so editing a server never wipes its key.
+      const previous = (colony.cfg.mcpServers || []).find((p) => p.name === name);
+      const token = String(s?.token || "").trim() || previous?.token || "";
+      return { name, url, token };
+    });
+    saveConfig({ mcpServers: servers });
+    colony.cfg = loadConfig();
+    const connected = await colony.connectMcp();
+    return sendJson(res, 200, { ok: true, connected, servers: publicConfig(colony.cfg).mcpServers });
+  }
+
+  if (route === "GET mcp") {
+    return sendJson(res, 200, {
+      servers: publicConfig(colony.cfg).mcpServers,
+      connected: [...colony.mcp.keys()],
+    });
   }
 
   if (route === "GET events") {

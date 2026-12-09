@@ -8,7 +8,9 @@ import {
   MonitorIcon,
   MoonIcon,
   PlugIcon,
+  PlusIcon,
   SunIcon,
+  TrashIcon,
   WalletIcon,
   WarningCircleIcon,
 } from "@phosphor-icons/react";
@@ -28,6 +30,7 @@ import {
 } from "@/components/ui";
 import { PageHeader } from "@/components/PageHeader";
 import { useStore } from "@/store";
+import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { hostOf } from "@/lib/format";
 import { toast } from "@/lib/toast";
@@ -60,6 +63,107 @@ const EMPTY: Form = {
   minRating: "4",
   vaultDir: "",
 };
+
+interface McpDraft {
+  name: string;
+  url: string;
+  token: string;
+  hasToken: boolean;
+}
+
+function McpCard() {
+  const [servers, setServers] = useState<McpDraft[]>([]);
+  const [connected, setConnected] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    api
+      .mcp()
+      .then((r) => {
+        setServers(r.servers.map((s) => ({ ...s, token: "" })));
+        setConnected(r.connected);
+      })
+      .catch(() => {
+        /* the runtime may still be starting */
+      });
+  }, []);
+
+  const update = (i: number, patch: Partial<McpDraft>) =>
+    setServers((list) => list.map((s, idx) => (idx === i ? { ...s, ...patch } : s)));
+
+  async function save() {
+    setBusy(true);
+    try {
+      const res = await api.saveMcp(
+        servers.map((s) => ({ name: s.name.trim(), url: s.url.trim(), token: s.token.trim() || undefined })),
+      );
+      setConnected(res.connected);
+      setServers(res.servers.map((s) => ({ ...s, token: "" })));
+      toast(`MCP saved. ${res.connected.length} connected.`, "success");
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "Save failed.", "error");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>MCP servers</CardTitle>
+        <Badge variant="secondary">{connected.length} connected</Badge>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-3">
+        <p className="text-[11px] leading-relaxed text-muted-foreground">
+          Add remote MCP servers over https. Their tools become available to the agent as mcp__name__tool. Tokens stay on this machine.
+        </p>
+        {servers.map((s, i) => (
+          <div key={i} className="grid grid-cols-1 gap-2 border border-foreground/10 p-3 sm:grid-cols-[120px_1fr_160px_auto]">
+            <Input placeholder="name" value={s.name} onChange={(e) => update(i, { name: e.target.value })} />
+            <Input
+              placeholder="https://mcp.example.com/mcp"
+              spellCheck={false}
+              value={s.url}
+              onChange={(e) => update(i, { url: e.target.value })}
+            />
+            <Input
+              type="password"
+              autoComplete="off"
+              placeholder={s.hasToken ? "saved (leave empty)" : "token (optional)"}
+              value={s.token}
+              onChange={(e) => update(i, { token: e.target.value })}
+            />
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => setServers((list) => list.filter((_, idx) => idx !== i))}
+              aria-label="Remove server"
+            >
+              <TrashIcon size={14} />
+            </Button>
+          </div>
+        ))}
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setServers((list) => [...list, { name: "", url: "", token: "", hasToken: false }])}
+          >
+            <PlusIcon size={14} />
+            Add server
+          </Button>
+          <Button type="button" onClick={save} disabled={busy}>
+            {busy ? <Spinner /> : <FloppyDiskIcon size={14} />}
+            Save MCP
+          </Button>
+        </div>
+        {connected.length ? (
+          <div className="text-[11px] text-muted-foreground">Connected: {connected.join(", ")}</div>
+        ) : null}
+      </CardContent>
+    </Card>
+  );
+}
 
 export function Settings() {
   const { config, overview, current, theme, setTheme, saveConfig, testConnection } = useStore();
@@ -209,6 +313,8 @@ export function Settings() {
               </div>
             ) : null}
           </Card>
+
+          <McpCard />
 
           <Card>
             <CardHeader>

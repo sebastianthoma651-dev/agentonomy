@@ -2,6 +2,7 @@ import path from "node:path";
 import fs from "node:fs";
 import { spawn } from "node:child_process";
 import { truncate } from "./store.js";
+import { parseMcpToolName } from "./mcp.js";
 
 function cleanDropId(value) {
   return String(value || "").replace(/^drops\//, "").replace(/[^\w-]/g, "");
@@ -536,6 +537,12 @@ export const toolDefs = [
 
 export async function executeTool(name, args, agent) {
   const ws = agent.workspaceDir;
+  if (name.startsWith("mcp__")) {
+    const parsed = parseMcpToolName(name);
+    const client = parsed && agent.colony.mcp.get(parsed.server);
+    if (!client) throw new Error(`MCP tool ${name} is not connected.`);
+    return truncate(await client.callTool(parsed.tool, args), 12000);
+  }
   switch (name) {
     case "shell": {
       const command = String(args.command || "").trim();

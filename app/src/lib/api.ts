@@ -66,4 +66,16 @@ export const api = {
       "/api/setup",
       { method: "POST", body },
     ),
+  mcp: () => request<{ servers: McpServerView[]; connected: string[] }>("/api/mcp"),
+  saveMcp: (servers: { name: string; url: string; token?: string }[]) =>
+    request<{ ok: boolean; connected: string[]; servers: McpServerView[] }>("/api/mcp", {
+      method: "PUT",
+      body: { servers },
+    }),
 };
+
+export interface McpServerView {
+  name: string;
+  url: string;
+  hasToken: boolean;
+}

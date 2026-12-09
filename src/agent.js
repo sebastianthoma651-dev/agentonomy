@@ -742,7 +742,7 @@ Do one concrete step now. When it is done, update WORKLOG.md and call finish. Th
           apiKey: cfg.apiKey,
           model: this.llmModel,
           messages,
-          tools: toolDefs,
+          tools: [...toolDefs, ...this.colony.mcpToolDefs()],
           temperature: Number(cfg.temperature ?? 0.7),
           signal: this.abort.signal,
         });

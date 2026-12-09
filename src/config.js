@@ -28,6 +28,7 @@ const DEFAULTS = {
   windowUpkeep: 20,
   rewardPerRating: 6,
   tokensPerEnergy: 10000,
+  mcpServers: [],
   vaultDir: path.join(os.homedir(), "Downloads", "VAULT"),
 };
 
@@ -65,5 +66,10 @@ export function publicConfig(cfg = loadConfig()) {
     windowMinutes: cfg.windowMinutes,
     minRating: cfg.minRating,
     vaultDir: cfg.vaultDir,
+    mcpServers: (cfg.mcpServers || []).map((s) => ({
+      name: s.name,
+      url: s.url,
+      hasToken: Boolean(s.token),
+    })),
   };
 }
