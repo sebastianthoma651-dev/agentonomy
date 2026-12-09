@@ -142,7 +142,7 @@ export function Overview() {
                     <span className={`font-mono text-lg font-bold tabular-nums ${lowEnergy ? "text-destructive" : ""}`}>
                       {fmtNum(current.energy)}
                     </span>
-                    <span className="text-[11px] text-muted-foreground">energy of {fmtNum(current.maxEnergy)}</span>
+                    <span className="text-[11px] text-muted-foreground">about {fmtNum(current.callsLeft)} calls left</span>
                   </div>
                   <div className="h-1.5 w-full bg-muted">
                     <div

@@ -28,6 +28,7 @@ export interface AgentView {
   secondsLeft: number;
   energy: number;
   maxEnergy: number;
+  callsLeft: number;
   rating: number | null;
   ratingNote: string;
   minRating: number;

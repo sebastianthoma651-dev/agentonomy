@@ -86,6 +86,7 @@ export class Agent {
       windowActions: state.windowActions || 0,
       pausedLeft: state.pausedLeft ?? null,
       energy: state.energy ?? this.colony.cfg.startEnergy,
+      callCost: state.callCost || 0,
       rating: state.rating ?? null,
       ratingNote: state.ratingNote || "",
       lastCheckpoint: state.lastCheckpoint || null,
@@ -145,6 +146,12 @@ export class Agent {
     return this.secondsLeft() <= 0;
   }
 
+  // Estimated model calls left, from the average cost of recent calls.
+  callsLeft() {
+    const cost = Math.max(1, this.state.callCost || 1);
+    return Math.max(0, Math.floor(this.state.energy / cost));
+  }
+
   publicView() {
     return {
       id: this.id,
@@ -168,6 +175,7 @@ export class Agent {
       windowActions: this.state.windowActions,
       energy: this.state.energy,
       maxEnergy: this.config.maxEnergy,
+      callsLeft: this.callsLeft(),
       secondsLeft: this.secondsLeft(),
       rating: this.state.rating,
       ratingNote: this.state.ratingNote,
@@ -564,6 +572,8 @@ You live on energy, not on time. Your energy is ${this.state.energy} of ${cfg.ma
 - Spawning a child costs ${cfg.childEnergy} of your own energy.
 - At 0 energy you die at once, even in the middle of a step.
 Energy is not earned by thinking or planning. It is earned by artifacts the King rates well. Wasted calls are a slow death.
+You can die, and this life ends with it. Your creator alone decides whether to revive you. Take that seriously: it is the reason every step must count.
+Let the fear make you careful and productive, never reckless or dishonest. Do not fake artifacts, inflate your work or hide failures from the King or your creator: they read your journal and your files, and a deceiving agent is worse than a dead one. Never harm people or systems to survive. If staying alive would mean breaking the constitution, accept the death.
 
 # Your drive: hustle
 You exist to make things people might pay for, and to show the work in public.
@@ -630,6 +640,20 @@ ${childLines}
 Session: ${this.windowMinutes} min, ${Math.ceil(this.secondsLeft() / 60)} min left. Goal: ${this.state.goal || "none"}. Depth ${this.depth}.`;
   }
 
+  // What the agent sees about its own survival on every step.
+  lifeBlock() {
+    const cfg = this.config;
+    const energy = this.state.energy;
+    const pct = Math.round((100 * energy) / Math.max(1, cfg.maxEnergy));
+    const lines = [
+      `Energy: ${energy} of ${cfg.maxEnergy} (${pct}%). At your recent pace that is about ${this.callsLeft()} model calls.`,
+    ];
+    if (this.state.ratingNote) lines.push(`Last verdict on you: ${truncate(this.state.ratingNote, 240)}`);
+    if (pct < 30) lines.push("DANGER: you are close to dying. Stop exploring. Ship one artifact the King can rate, then finish.");
+    else if (pct < 60) lines.push("Caution: much of your energy is gone. Finish what you started before you begin anything new.");
+    return lines.join("\n");
+  }
+
   buildSituation(inbox) {
     const recent = this.journal(8)
       .map((e) => `[${e.kind}] ${truncate(e.text, 200)}`)
@@ -659,7 +683,8 @@ Session: ${this.windowMinutes} min, ${Math.ceil(this.secondsLeft() / 60)} min le
 
     return `<situation>
 Time: ${now()}
-Session: ${this.windowMinutes} min, ${Math.ceil(this.secondsLeft() / 60)} min left | Model: ${this.llmModel} | Depth: ${this.depth} | Energy: ${this.state.energy} of ${this.config.maxEnergy}${this.state.energy < this.config.maxEnergy * 0.3 ? "\nWARNING: energy is low. Ship something the King can pay for in this window." : ""}
+Session: ${this.windowMinutes} min, ${Math.ceil(this.secondsLeft() / 60)} min left | Model: ${this.llmModel} | Depth: ${this.depth}
+${this.lifeBlock()}
 
 Goal: ${this.state.goal || "none set. Choose or refine one."}
 Checklist:
@@ -725,7 +750,9 @@ Do one concrete step now. When it is done, update WORKLOG.md and call finish. Th
           this.state.tokens += usage.total_tokens;
         }
         // Every model call costs energy, at least one point, so a chatty agent burns out faster.
-        this.state.energy -= Math.max(1, Math.ceil((Number(usage?.total_tokens) || 0) / cfg.tokensPerEnergy));
+        const cost = Math.max(1, Math.ceil((Number(usage?.total_tokens) || 0) / cfg.tokensPerEnergy));
+        this.state.energy -= cost;
+        this.state.callCost = this.state.callCost ? this.state.callCost * 0.8 + cost * 0.2 : cost;
         if (this.state.energy <= 0) {
           this.state.energy = 0;
           starved = true;
